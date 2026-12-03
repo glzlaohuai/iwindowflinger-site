@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IWindowFlinger — macOS 上按窗口切换的 Alt+Tab</title>
+  <meta name="description" content="macOS 上的类 Windows Alt+Tab 窗口切换工具。按住 ⌥ 再按 Tab，在窗口（而不是应用）之间切换，带实时预览。免费、开源。">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="../assets/icon.png">
+  <link rel="apple-touch-icon" href="../assets/icon.png">
+  <link rel="canonical" href="https://iwindowflinger.hiimobapps.cn/zh-CN/">
+  <link rel="alternate" hreflang="en" href="https://iwindowflinger.hiimobapps.cn/">
+  <link rel="alternate" hreflang="zh-CN" href="https://iwindowflinger.hiimobapps.cn/zh-CN/">
+  <link rel="alternate" hreflang="x-default" href="https://iwindowflinger.hiimobapps.cn/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://iwindowflinger.hiimobapps.cn/zh-CN/">
+  <meta property="og:title" content="IWindowFlinger — 在窗口之间切换，而不是在应用之间">
+  <meta property="og:description" content="macOS 上的 Alt+Tab：按窗口切换，带实时预览。免费、开源。">
+  <meta property="og:image" content="https://iwindowflinger.hiimobapps.cn/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/demo.js" defer></script>
+</head>
+<body>
+
+<!-- Artwork for the demo: each window is drawn once and used twice, on the desk and as its preview. -->
+<svg class="defs" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="g-banner" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8dff"/><stop offset="1" stop-color="#7a5cff"/></linearGradient>
+    <linearGradient id="g-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f8efc"/><stop offset="1" stop-color="#a9d6ff"/></linearGradient>
+    <linearGradient id="g-p1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a5a"/><stop offset="1" stop-color="#ff4f81"/></linearGradient>
+    <linearGradient id="g-p2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ee0c2"/><stop offset="1" stop-color="#2f8fdf"/></linearGradient>
+    <linearGradient id="g-p3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd86b"/><stop offset="1" stop-color="#ff9f43"/></linearGradient>
+    <linearGradient id="g-p4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b79bff"/><stop offset="1" stop-color="#6c5ce7"/></linearGradient>
+    <linearGradient id="g-p5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7bd88f"/><stop offset="1" stop-color="#2e9e6b"/></linearGradient>
+    <linearGradient id="g-i-editor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcf5c"/><stop offset="1" stop-color="#ff9f1a"/></linearGradient>
+    <linearGradient id="g-i-browser" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5cb8ff"/><stop offset="1" stop-color="#1a73e8"/></linearGradient>
+    <linearGradient id="g-i-sheet" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fd68a"/><stop offset="1" stop-color="#1e9e57"/></linearGradient>
+    <linearGradient id="g-i-photos" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7eb3"/><stop offset="1" stop-color="#7a5cff"/></linearGradient>
+    <g id="lights">
+      <circle cx="13" cy="12" r="4.5" style="fill:var(--l1,#ff5f57)"/>
+      <circle cx="28" cy="12" r="4.5" style="fill:var(--l2,#febc2e)"/>
+      <circle cx="43" cy="12" r="4.5" style="fill:var(--l3,#28c840)"/>
+    </g>
+  </defs>
+
+  <symbol id="art-editor" viewBox="0 0 300 200">
+    <rect width="300" height="200" fill="#fff"/>
+    <rect width="300" height="24" fill="#ececf0"/>
+    <use href="#lights"/>
+    <rect x="112" y="8" width="76" height="8" rx="4" fill="#c7c7cf"/>
+    <rect y="24" width="72" height="176" fill="#f6f6f8"/>
+    <rect x="10" y="36" width="52" height="8" rx="4" fill="#ffd66b"/>
+    <rect x="10" y="53" width="40" height="6" rx="3" fill="#d9d9df"/>
+    <rect x="10" y="67" width="46" height="6" rx="3" fill="#d9d9df"/>
+    <rect x="10" y="81" width="34" height="6" rx="3" fill="#d9d9df"/>
+    <rect x="90" y="42" width="96" height="11" rx="5.5" fill="#26262b"/>
+    <rect x="90" y="66" width="184" height="5" rx="2.5" fill="#c9c9d1"/>
+    <rect x="90" y="78" width="168" height="5" rx="2.5" fill="#c9c9d1"/>
+    <rect x="90" y="90" width="120" height="5" rx="2.5" fill="#c9c9d1"/>
+    <rect x="90" y="112" width="9" height="9" rx="2.5" fill="#34c759"/><rect x="106" y="114" width="110" height="5" rx="2.5" fill="#a9a9b3"/>
+    <rect x="90" y="130" width="9" height="9" rx="2.5" fill="#34c759"/><rect x="106" y="132" width="88" height="5" rx="2.5" fill="#a9a9b3"/>
+    <rect x="90.6" y="148.6" width="7.8" height="7.8" rx="2.2" fill="none" stroke="#b9b9c2" stroke-width="1.2"/><rect x="106" y="150" width="128" height="5" rx="2.5" fill="#c9c9d1"/>
+    <rect x="90.6" y="166.6" width="7.8" height="7.8" rx="2.2" fill="none" stroke="#b9b9c2" stroke-width="1.2"/><rect x="106" y="168" width="72" height="5" rx="2.5" fill="#c9c9d1"/>
+  </symbol>
+
+  <symbol id="art-browser" viewBox="0 0 300 200">
+    <rect width="300" height="200" fill="#fff"/>
+    <rect width="300" height="24" fill="#ececf0"/>
+    <use href="#lights"/>
+    <rect x="78" y="6" width="150" height="12" rx="6" fill="#fff"/>
+    <rect x="88" y="10.5" width="60" height="3" rx="1.5" fill="#c2c2cb"/>
+    <rect y="24" width="300" height="80" fill="url(#g-banner)"/>
+    <circle cx="246" cy="64" r="24" fill="#fff" opacity=".2"/>
+    <circle cx="246" cy="64" r="12" fill="#fff" opacity=".35"/>
+    <rect x="24" y="44" width="124" height="11" rx="5.5" fill="#fff"/>
+    <rect x="24" y="63" width="170" height="5" rx="2.5" fill="#fff" opacity=".7"/>
+    <rect x="24" y="78" width="46" height="13" rx="6.5" fill="#fff"/>
+    <rect x="24" y="118" width="76" height="62" rx="7" fill="#f1f2f6"/><rect x="34" y="128" width="26" height="6" rx="3" fill="#4f8dff"/><rect x="34" y="143" width="54" height="4" rx="2" fill="#c9c9d1"/><rect x="34" y="153" width="42" height="4" rx="2" fill="#c9c9d1"/>
+    <rect x="112" y="118" width="76" height="62" rx="7" fill="#f1f2f6"/><rect x="122" y="128" width="26" height="6" rx="3" fill="#7a5cff"/><rect x="122" y="143" width="54" height="4" rx="2" fill="#c9c9d1"/><rect x="122" y="153" width="36" height="4" rx="2" fill="#c9c9d1"/>
+    <rect x="200" y="118" width="76" height="62" rx="7" fill="#f1f2f6"/><rect x="210" y="128" width="26" height="6" rx="3" fill="#34c759"/><rect x="210" y="143" width="54" height="4" rx="2" fill="#c9c9d1"/><rect x="210" y="153" width="46" height="4" rx="2" fill="#c9c9d1"/>
+  </symbol>
+
+  <symbol id="art-terminal" viewBox="0 0 300 200">
+    <rect width="300" height="200" fill="#1b1c21"/>
+    <rect width="300" height="24" fill="#2a2b32"/>
+    <use href="#lights"/>
+    <rect x="118" y="8" width="64" height="8" rx="4" fill="#4a4b55"/>
+    <rect x="14" y="38" width="8" height="5" rx="2.5" fill="#5fd38d"/><rect x="28" y="38" width="96" height="5" rx="2.5" fill="#d7dae0"/>
+    <rect x="14" y="52" width="150" height="5" rx="2.5" fill="#6f7681"/>
+    <rect x="14" y="66" width="118" height="5" rx="2.5" fill="#6f7681"/>
+    <rect x="14" y="80" width="40" height="5" rx="2.5" fill="#5fd38d"/><rect x="60" y="80" width="84" height="5" rx="2.5" fill="#6f7681"/>
+    <rect x="14" y="100" width="8" height="5" rx="2.5" fill="#5fd38d"/><rect x="28" y="100" width="64" height="5" rx="2.5" fill="#d7dae0"/><rect x="98" y="100" width="40" height="5" rx="2.5" fill="#79b8ff"/>
+    <rect x="14" y="114" width="176" height="5" rx="2.5" fill="#6f7681"/>
+    <rect x="14" y="128" width="52" height="5" rx="2.5" fill="#e3b341"/><rect x="72" y="128" width="96" height="5" rx="2.5" fill="#6f7681"/>
+    <rect x="14" y="142" width="132" height="5" rx="2.5" fill="#6f7681"/>
+    <rect x="14" y="162" width="8" height="5" rx="2.5" fill="#5fd38d"/><rect x="28" y="159" width="7" height="11" rx="1" fill="#d7dae0"/>
+  </symbol>
+
+  <symbol id="art-weather" viewBox="0 0 300 200">
+    <rect width="300" height="200" fill="url(#g-sky)"/>
+    <rect width="300" height="24" fill="#ececf0"/>
+    <use href="#lights"/>
+    <rect x="78" y="6" width="150" height="12" rx="6" fill="#fff"/>
+    <rect x="88" y="10.5" width="44" height="3" rx="1.5" fill="#c2c2cb"/>
+    <circle cx="236" cy="72" r="36" fill="#ffe27a" opacity=".3"/>
+    <circle cx="236" cy="72" r="24" fill="#ffd84d"/>
+    <rect x="24" y="46" width="70" height="28" rx="9" fill="#fff"/>
+    <rect x="24" y="84" width="108" height="6" rx="3" fill="#fff" opacity=".85"/>
+    <rect x="24" y="97" width="72" height="5" rx="2.5" fill="#fff" opacity=".6"/>
+    <g fill="#fff">
+      <rect x="24" y="124" width="44" height="58" rx="9" opacity=".3"/><circle cx="46" cy="144" r="7" opacity=".95"/><rect x="34" y="162" width="24" height="5" rx="2.5" opacity=".9"/>
+      <rect x="76" y="124" width="44" height="58" rx="9" opacity=".3"/><circle cx="98" cy="144" r="7" opacity=".95"/><rect x="86" y="162" width="24" height="5" rx="2.5" opacity=".9"/>
+      <rect x="128" y="124" width="44" height="58" rx="9" opacity=".3"/><circle cx="150" cy="144" r="7" opacity=".95"/><rect x="138" y="162" width="24" height="5" rx="2.5" opacity=".9"/>
+      <rect x="180" y="124" width="44" height="58" rx="9" opacity=".3"/><circle cx="202" cy="144" r="7" opacity=".95"/><rect x="190" y="162" width="24" height="5" rx="2.5" opacity=".9"/>
+      <rect x="232" y="124" width="44" height="58" rx="9" opacity=".3"/><circle cx="254" cy="144" r="7" opacity=".95"/><rect x="242" y="162" width="24" height="5" rx="2.5" opacity=".9"/>
+    </g>
+  </symbol>
+
+  <symbol id="art-sheet" viewBox="0 0 300 200">
+    <rect width="300" height="200" fill="#fff"/>
+    <rect width="300" height="24" fill="#ececf0"/>
+    <use href="#lights"/>
+    <rect x="112" y="8" width="76" height="8" rx="4" fill="#c7c7cf"/>
+    <rect y="24" width="300" height="18" fill="#e4f5ea"/>
+    <rect y="42" width="36" height="158" fill="#f6f6f8"/>
+    <path d="M0 42.5H300M0 60.5H300M0 78.5H300M0 96.5H300M0 114.5H300M0 132.5H300M0 150.5H300M0 168.5H300M0 186.5H300M36.5 24V200M102.5 24V200M168.5 24V200M234.5 24V200" fill="none" stroke="#e3e3e9"/>
+    <g fill="#1e9e57"><rect x="46" y="30" width="34" height="6" rx="3"/><rect x="112" y="30" width="28" height="6" rx="3"/><rect x="178" y="30" width="38" height="6" rx="3"/><rect x="244" y="30" width="26" height="6" rx="3"/></g>
+    <g fill="#b4b4be">
+      <rect x="46" y="49" width="42" height="5" rx="2.5"/><rect x="136" y="49" width="24" height="5" rx="2.5"/><rect x="198" y="49" width="28" height="5" rx="2.5"/><rect x="266" y="49" width="24" height="5" rx="2.5"/>
+      <rect x="46" y="67" width="30" height="5" rx="2.5"/><rect x="130" y="67" width="30" height="5" rx="2.5"/><rect x="204" y="67" width="22" height="5" rx="2.5"/><rect x="260" y="67" width="30" height="5" rx="2.5"/>
+      <rect x="46" y="85" width="48" height="5" rx="2.5"/><rect x="140" y="85" width="20" height="5" rx="2.5"/><rect x="196" y="85" width="30" height="5" rx="2.5"/><rect x="268" y="85" width="22" height="5" rx="2.5"/>
+      <rect x="46" y="103" width="36" height="5" rx="2.5"/><rect x="134" y="103" width="26" height="5" rx="2.5"/><rect x="200" y="103" width="26" height="5" rx="2.5"/><rect x="262" y="103" width="28" height="5" rx="2.5"/>
+      <rect x="46" y="121" width="44" height="5" rx="2.5"/><rect x="138" y="121" width="22" height="5" rx="2.5"/><rect x="206" y="121" width="20" height="5" rx="2.5"/><rect x="264" y="121" width="26" height="5" rx="2.5"/>
+      <rect x="46" y="139" width="28" height="5" rx="2.5"/><rect x="132" y="139" width="28" height="5" rx="2.5"/><rect x="198" y="139" width="28" height="5" rx="2.5"/><rect x="270" y="139" width="20" height="5" rx="2.5"/>
+    </g>
+    <rect x="103.2" y="79.2" width="64.6" height="16.6" fill="#34c759" fill-opacity=".14" stroke="#34c759" stroke-width="1.5"/>
+    <g fill="#26262b"><rect x="46" y="157" width="38" height="5" rx="2.5"/><rect x="128" y="157" width="32" height="5" rx="2.5"/><rect x="194" y="157" width="32" height="5" rx="2.5"/><rect x="258" y="157" width="32" height="5" rx="2.5"/></g>
+  </symbol>
+
+  <symbol id="art-photos" viewBox="0 0 300 200">
+    <rect width="300" height="200" fill="#17171a"/>
+    <rect width="300" height="24" fill="#26262b"/>
+    <use href="#lights"/>
+    <rect x="10" y="34" width="110" height="76" rx="5" fill="url(#g-p1)"/>
+    <rect x="124" y="34" width="80" height="36" rx="5" fill="url(#g-p2)"/>
+    <rect x="208" y="34" width="82" height="36" rx="5" fill="url(#g-p3)"/>
+    <rect x="124" y="74" width="52" height="36" rx="5" fill="url(#g-p4)"/>
+    <rect x="180" y="74" width="110" height="36" rx="5" fill="url(#g-p5)"/>
+    <rect x="10" y="114" width="64" height="76" rx="5" fill="url(#g-p3)"/>
+    <rect x="78" y="114" width="98" height="76" rx="5" fill="url(#g-p4)"/>
+    <rect x="180" y="114" width="110" height="76" rx="5" fill="url(#g-p2)"/>
+  </symbol>
+
+  <symbol id="ico-editor" viewBox="0 0 18 18"><rect width="18" height="18" rx="4.2" fill="url(#g-i-editor)"/><path d="M5 6h8M5 9h8M5 12h5" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="ico-browser" viewBox="0 0 18 18"><rect width="18" height="18" rx="4.2" fill="url(#g-i-browser)"/><circle cx="9" cy="9" r="4.7" fill="none" stroke="#fff" stroke-width="1.3"/><path d="M11.4 6.6 10 10 6.6 11.4 8 8z" fill="#fff"/></symbol>
+  <symbol id="ico-terminal" viewBox="0 0 18 18"><rect width="18" height="18" rx="4.2" fill="#22232a"/><path d="M5 6.5 7.8 9 5 11.5M9.6 12H13" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="ico-sheet" viewBox="0 0 18 18"><rect width="18" height="18" rx="4.2" fill="url(#g-i-sheet)"/><path d="M4.5 7.2h9M4.5 10.8h9M8 4.5v9" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></symbol>
+  <symbol id="ico-photos" viewBox="0 0 18 18"><rect width="18" height="18" rx="4.2" fill="url(#g-i-photos)"/><circle cx="6.4" cy="6.6" r="1.6" fill="#fff"/><path d="M3.6 13.4 7.6 9.2l2.3 2.3 1.5-1.5 3 3.4z" fill="#fff"/></symbol>
+
+  <symbol id="heart" viewBox="0 0 16 16"><path d="M8 14.2 6.9 13.2C3.2 9.9 1 7.9 1 5.4 1 3.4 2.6 1.8 4.6 1.8c1.2 0 2.5.6 3.4 1.6.9-1 2.2-1.6 3.4-1.6 2 0 3.6 1.6 3.6 3.6 0 2.5-2.2 4.5-5.9 7.8z"/></symbol>
+  <symbol id="f-windows" viewBox="0 0 24 24"><rect x="3" y="8" width="13" height="11" rx="2.5"/><path d="M8 8V7.5A2.5 2.5 0 0 1 10.5 5h8A2.5 2.5 0 0 1 21 7.5v6A2.5 2.5 0 0 1 18.5 16H16"/></symbol>
+  <symbol id="f-bolt" viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></symbol>
+  <symbol id="f-preview" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.5" cy="10" r="1.5"/><path d="m3.5 16.5 5-4.5 3.5 3 3-2.5 5.5 4.5"/></symbol>
+  <symbol id="f-undo" viewBox="0 0 24 24"><path d="M8.5 5 4 9.5 8.5 14"/><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/></symbol>
+  <symbol id="f-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01M8 14h8"/></symbol>
+  <symbol id="f-appearance" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" style="fill:var(--accent)"/></symbol>
+</svg>
+
+<header class="wrap nav">
+  <a class="brand" href="./"><img src="../assets/icon.png" alt="" width="30" height="30">IWindowFlinger</a>
+  <a class="nav-link nav-hide" href="https://github.com/glzlaohuai/IWindowFlinger">GitHub</a>
+  <a class="nav-link sponsor-link" href="https://github.com/sponsors/glzlaohuai"><svg class="heart" aria-hidden="true"><use href="#heart"/></svg>赞助</a>
+  <a class="nav-link" href="../" lang="en" hreflang="en">English</a>
+  <a class="btn btn-primary btn-small nav-hide" href="https://github.com/glzlaohuai/IWindowFlinger/releases/latest">下载</a>
+</header>
+
+<main>
+  <section class="wrap hero">
+    <img class="hero-icon" src="../assets/icon.png" alt="" width="80" height="80">
+    <h1><span class="clause">在窗口之间切换，</span><span class="clause">而不是在应用之间。</span></h1>
+    <p class="lead">IWindowFlinger 把你在 Windows 上用惯的 Alt+Tab 带到了 macOS。<span class="nb">按住 <kbd>⌥</kbd>，</span><span class="nb">再按 <kbd>Tab</kbd>，</span>每一个打开的窗口都只隔一次按键，还带实时预览。</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="https://github.com/glzlaohuai/IWindowFlinger/releases/latest">下载 macOS 版</a>
+      <a class="btn btn-outline" href="https://github.com/glzlaohuai/IWindowFlinger">查看源码</a>
+    </div>
+    <p class="fineprint">免费、开源 · 需要 macOS 26 或更高版本 · 支持 Apple 芯片和 Intel</p>
+
+    <div class="demo">
+      <div class="stage is-open" data-demo tabindex="0" role="group" aria-label="窗口切换器的演示。按回车后，按住 Option 再按 Tab 即可试用。">
+        <div class="desk">
+          <div class="menubar" aria-hidden="true">
+            <i></i><i></i><i></i><i></i>
+            <svg class="menubar-app" viewBox="0 0 24 24"><use href="#f-windows"/></svg>
+          </div>
+
+          <div class="win win-browser" data-win="browser" aria-hidden="true" style="z-index:5"><svg viewBox="0 0 300 200"><use href="#art-browser"/></svg></div>
+          <div class="win win-terminal" data-win="terminal" aria-hidden="true" style="z-index:4"><svg viewBox="0 0 300 200"><use href="#art-terminal"/></svg></div>
+          <div class="win win-weather" data-win="weather" aria-hidden="true" style="z-index:3"><svg viewBox="0 0 300 200"><use href="#art-weather"/></svg></div>
+          <div class="win win-sheet" data-win="sheet" aria-hidden="true" style="z-index:2"><svg viewBox="0 0 300 200"><use href="#art-sheet"/></svg></div>
+          <div class="win win-photos is-minimized" data-win="photos" aria-hidden="true" style="z-index:1"><svg viewBox="0 0 300 200"><use href="#art-photos"/></svg></div>
+          <div class="win win-editor is-front" data-win="editor" aria-hidden="true" style="z-index:6"><svg viewBox="0 0 300 200"><use href="#art-editor"/></svg></div>
+
+          <div class="panel">
+            <div class="grid" role="listbox" aria-label="窗口">
+              <div class="hl is-on" style="--col:0;--row:0" aria-hidden="true"></div>
+              <div class="hl" aria-hidden="true"></div>
+              <div class="tile" role="option" aria-selected="true" data-win="editor" data-label="roadmap.md，编辑器">
+                <div class="tile-head"><svg viewBox="0 0 18 18" aria-hidden="true"><use href="#ico-editor"/></svg><span>roadmap.md</span></div>
+                <div class="thumb"><svg class="thumb-art" viewBox="0 0 300 200" aria-hidden="true"><use href="#art-editor"/></svg></div>
+              </div>
+              <div class="tile" role="option" aria-selected="false" data-win="browser" data-label="发版清单，浏览器">
+                <div class="tile-head"><svg viewBox="0 0 18 18" aria-hidden="true"><use href="#ico-browser"/></svg><span>发版清单</span></div>
+                <div class="thumb"><svg class="thumb-art" viewBox="0 0 300 200" aria-hidden="true"><use href="#art-browser"/></svg></div>
+              </div>
+              <div class="tile" role="option" aria-selected="false" data-win="terminal" data-label="zsh，终端">
+                <div class="tile-head"><svg viewBox="0 0 18 18" aria-hidden="true"><use href="#ico-terminal"/></svg><span>zsh — ~/Projects</span></div>
+                <div class="thumb"><svg class="thumb-art" viewBox="0 0 300 200" aria-hidden="true"><use href="#art-terminal"/></svg></div>
+              </div>
+              <div class="tile" role="option" aria-selected="false" data-win="weather" data-label="天气，浏览器">
+                <div class="tile-head"><svg viewBox="0 0 18 18" aria-hidden="true"><use href="#ico-browser"/></svg><span>天气 — 杭州</span></div>
+                <div class="thumb"><svg class="thumb-art" viewBox="0 0 300 200" aria-hidden="true"><use href="#art-weather"/></svg></div>
+              </div>
+              <div class="tile" role="option" aria-selected="false" data-win="sheet" data-label="2027 预算，表格">
+                <div class="tile-head"><svg viewBox="0 0 18 18" aria-hidden="true"><use href="#ico-sheet"/></svg><span>2027 预算</span></div>
+                <div class="thumb"><svg class="thumb-art" viewBox="0 0 300 200" aria-hidden="true"><use href="#art-sheet"/></svg></div>
+              </div>
+              <div class="tile is-minimized" role="option" aria-selected="false" data-win="photos" data-label="图库，照片，已最小化">
+                <div class="tile-head"><svg viewBox="0 0 18 18" aria-hidden="true"><use href="#ico-photos"/></svg><span>图库</span></div>
+                <div class="thumb"><svg class="thumb-art" viewBox="0 0 300 200" aria-hidden="true"><use href="#art-photos"/></svg><svg class="thumb-icon" viewBox="0 0 18 18" aria-hidden="true"><use href="#ico-photos"/></svg></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="demo-caption">
+        <p class="demo-hint" aria-live="polite">
+          <span data-hint="static">按住 <span class="nb"><kbd>⌥</kbd>，</span>按 <kbd>Tab</kbd> 在窗口之间移动，松开即切换。</span>
+          <span data-hint="idle" hidden><span class="only-fine">就在这里试：把鼠标移到图上，然后按住 <kbd>⌥</kbd> 再按 <span class="nb"><kbd>Tab</kbd>。</span></span><span class="only-coarse">点一下某个窗口，就切换过去。</span></span>
+          <span data-hint="armed" hidden>现在按住 <kbd>⌥</kbd> 再按 <span class="nb"><kbd>Tab</kbd>。</span>继续按住 <kbd>⌥</kbd> 可以接着选。</span>
+          <span data-hint="open" hidden><kbd>Tab</kbd> 下一个，<kbd>⇧</kbd> <kbd>Tab</kbd> 上一个，方向键也可以。松开 <kbd>⌥</kbd> 即切换，按 <kbd>Esc</kbd> 取消。</span>
+          <span data-hint="switched" hidden>已切换。你选的窗口到了最前面。</span>
+          <span data-hint="flick" hidden>这是一次轻按：直接回到上一个窗口，面板根本没有出现。</span>
+          <span data-hint="cancelled" hidden>已取消。什么都没变。</span>
+        </p>
+        <button class="demo-play" type="button" data-demo-play hidden>演示一遍</button>
+        <span class="sr-only" aria-live="polite" data-demo-live></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section" aria-labelledby="speed">
+    <div class="section-head">
+      <h2 id="speed">为每天按下几百次而做。</h2>
+      <p>切换器是肌肉记忆的延伸。一旦你感觉到自己“在等”，它就失败了。所以它给自己定了上限，下面的数字是实测出来的，不是凭感觉。</p>
+    </div>
+    <ul class="stats">
+      <li><span class="stat-num">3<small>ms</small></span><span class="stat-text">从按下按键，到窗口列表取到并排好版。中位数。</span></li>
+      <li><span class="stat-num">100<small>ms</small></span><span class="stat-text">按得比这更快，你已经回到了上一个窗口，面板根本不会出现。</span></li>
+      <li><span class="stat-num">24<small>MB</small></span><span class="stat-text">常驻菜单栏时的内存占用，已包含预览缓存。预览闲置 90 秒后会被丢弃。</span></li>
+      <li><span class="stat-num">0</span><span class="stat-text">反复开合几百次之后的内存泄露。它本来就是为连续运行几周而做的。</span></li>
+    </ul>
+    <p class="footnote">100 ms 是设计值。其余三项于 2026 年 12 月 2 日在 MacBook Pro（M1 Max，macOS 26.5）上用 Debug 构建测得，测量时机器有人在正常使用。这些上限、用来检查它们的工具，以及没有达标的结果，都<a href="https://github.com/glzlaohuai/IWindowFlinger/blob/master/AGENTS.md">写在仓库里</a>。</p>
+  </section>
+
+  <section class="wrap section" aria-labelledby="features">
+    <div class="section-head">
+      <h2 id="features">不用学，也不打扰。</h2>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#f-windows"/></svg>
+        <h3>按窗口，不按应用</h3>
+        <p>两个浏览器窗口就是两项。想去哪个窗口就直接选哪个，顺序就是你最近使用的顺序。</p>
+      </div>
+      <div class="card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#f-bolt"/></svg>
+        <h3>轻按就够了</h3>
+        <p>轻按一下 <kbd>⌥</kbd> <span class="nb"><kbd>Tab</kbd>，</span>面板还没来得及出现，你已经回到上一个窗口。按住不放，面板才会淡入。</p>
+      </div>
+      <div class="card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#f-preview"/></svg>
+        <h3>实时预览</h3>
+        <p>切换之前，先看到每个窗口里是什么。已最小化的窗口和被隐藏应用的窗口也在列表里。</p>
+      </div>
+      <div class="card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#f-undo"/></svg>
+        <h3>从不抢焦点</h3>
+        <p>你所在的应用全程保持激活。按 <span class="nb"><kbd>Esc</kbd>，</span>一切和按下之前完全一样。</p>
+      </div>
+      <div class="card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#f-keyboard"/></svg>
+        <h3>快捷键由你定</h3>
+        <p><kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>⌘</kbd> 的任意组合加一个键都可以，包括 <kbd>⌘</kbd> <span class="nb"><kbd>Tab</kbd>：</span>如果你想让它顶替 macOS 自带的应用切换器。</p>
+      </div>
+      <div class="card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#f-appearance"/></svg>
+        <h3>原生的 macOS 体验</h3>
+        <p>Liquid Glass、系统强调色、浅色与深色。支持 VoiceOver，尊重“减弱动态效果”。提供英文和简体中文。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section" aria-labelledby="keys">
+    <div class="split">
+      <div class="section-head">
+        <h2 id="keys">全部用法，就这些。</h2>
+        <p>所有操作都有按键；按键能做的，鼠标也都能做：悬停、点击、关闭。面板出现时恰好停在下面的光标不算数，动过才算。</p>
+      </div>
+      <ul class="keys">
+        <li><span class="combo"><kbd>⌥</kbd><kbd>Tab</kbd></span><span class="what"><b>下一个窗口。</b>按住 <kbd>⌥</kbd> 可以继续选，松开即切换。</span></li>
+        <li><span class="combo"><kbd>⌥</kbd><kbd>⇧</kbd><kbd>Tab</kbd></span><span class="what"><b>上一个窗口。</b></span></li>
+        <li><span class="combo"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></span><span class="what"><b>在网格里移动。</b></span></li>
+        <li><span class="combo"><kbd>W</kbd></span><span class="what"><b>关闭选中的窗口。</b>应用若弹出“是否保存”，你会如实看到。</span></li>
+        <li><span class="combo"><kbd>Esc</kbd></span><span class="what"><b>取消。</b>什么都不变。</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="wrap section" aria-labelledby="privacy">
+    <div class="section-head">
+      <h2 id="privacy">它只管自己的事。</h2>
+      <p>一个能看到你所有窗口的工具，不该把其中任何内容告诉任何人。</p>
+    </div>
+    <div class="duo">
+      <div class="card">
+        <ul class="plain-list">
+          <li><b>每天一次网络请求</b>向 GitHub 询问有没有新版本。它发出的请求只有这一种，而且可以关掉。</li>
+          <li><b>没有统计，没有账号</b>关于你和你的窗口的任何信息，都不会离开你的 Mac。</li>
+          <li><b>预览只在内存里</b>不会写入磁盘，90 秒不用就会丢弃。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <ul class="plain-list">
+          <li><b>辅助功能 <span class="tag">必需</span></b>在系统任何地方响应你的快捷键，并把你选中的窗口切到最前。</li>
+          <li><b>屏幕录制 <span class="tag">可选</span></b>用于绘制实时预览；没有它时显示应用图标。不会录制、保存或上传任何内容。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section" aria-labelledby="limits">
+    <div class="section-head">
+      <h2 id="limits">它做不到的事。</h2>
+      <p>与其之后才发现，不如现在就说清楚。</p>
+    </div>
+    <ul class="limits">
+      <li>只列出当前 Space 的窗口，加上已最小化的窗口和被隐藏应用的窗口。其他 Space（包括其他全屏空间）里的窗口不在列表中。</li>
+      <li>密码输入框获得键盘焦点时，macOS 不向任何其他应用传递按键，快捷键此时无效，点一下别处即可恢复。</li>
+      <li>授予屏幕录制权限后，需要重新启动应用，预览才会出现。</li>
+      <li>不上架 Mac App Store：辅助功能权限与 App Sandbox 不兼容。</li>
+    </ul>
+  </section>
+
+  <section class="wrap section get" aria-labelledby="get">
+    <div class="section-head">
+      <h2 id="get">三步装好，然后忘了它的存在。</h2>
+    </div>
+    <ol class="steps">
+      <li><b>下载</b> GitHub Releases 上最新的 <code>.dmg</code>。</li>
+      <li>把 IWindowFlinger <b>拖进</b>“应用程序”。</li>
+      <li><b>打开它。</b>欢迎窗口会带你完成两项权限和那一个手势。</li>
+    </ol>
+    <div class="actions">
+      <a class="btn btn-primary" href="https://github.com/glzlaohuai/IWindowFlinger/releases/latest">下载 macOS 版</a>
+      <a class="btn btn-outline" href="https://github.com/glzlaohuai/IWindowFlinger/blob/master/CHANGELOG.md">更新日志</a>
+    </div>
+    <p class="fineprint">它常驻菜单栏，没有 Dock 图标。有新版本时只做个标记，等你点了才更新。</p>
+  </section>
+
+  <div class="wrap">
+    <section class="sponsor" id="sponsor" aria-labelledby="sponsor-title">
+      <svg class="heart" aria-hidden="true"><use href="#heart"/></svg>
+      <h2 id="sponsor-title">免费，而且开源。</h2>
+      <p>IWindowFlinger 不收费，源码以 MIT 许可开放。如果它成了你每天都在用的工具，欢迎赞助，让它一直这么快。</p>
+      <div class="actions">
+        <a class="btn btn-sponsor" href="https://github.com/sponsors/glzlaohuai"><svg class="heart" aria-hidden="true"><use href="#heart"/></svg>赞助 IWindowFlinger</a>
+        <a class="btn btn-outline" href="https://github.com/glzlaohuai/IWindowFlinger">在 GitHub 上点个 Star</a>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="wrap footer">
+  <div class="footer-row">
+    <span class="push">© 2026 Liu Lifeng · <a href="https://github.com/glzlaohuai/IWindowFlinger/blob/master/LICENSE">MIT 许可</a></span>
+    <a href="https://github.com/glzlaohuai/IWindowFlinger">GitHub</a>
+    <a href="https://github.com/glzlaohuai/IWindowFlinger/releases">Releases</a>
+    <a href="https://github.com/glzlaohuai/IWindowFlinger/issues">Issues</a>
+    <a href="https://github.com/sponsors/glzlaohuai">赞助</a>
+    <a href="../" lang="en" hreflang="en">English</a>
+  </div>
+  <p>本页面不设置 Cookie，也不加载任何第三方资源。</p>
+</footer>
+
+</body>
+</html>
